@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Редактировать' if task else 'Новая' }} задача{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">{{ 'Редактировать' if task else 'Новая' }} задача</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Название задачи</label>
+                        <input type="text" class="form-control" name="title" value="{{ task.title if task else '' }}" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Описание</label>
+                        <textarea class="form-control" name="description" rows="4">{{ task.description if task else '' }}</textarea>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Проект</label>
+                            <select class="form-select" name="project_id">
+                                <option value="">— Без проекта —</option>
+                                {% for p in projects %}
+                                <option value="{{ p.id }}" {% if (task and task.project_id == p.id) or (request.args.get('project_id')|int == p.id) %}selected{% endif %}>
+                                    {{ p.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">Исполнитель</label>
+                            <select class="form-select" name="assigned_to">
+                                <option value="">— Не назначен —</option>
+                                {% for u in users %}
+                                <option value="{{ u.id }}" {% if task and task.assigned_to == u.id %}selected{% endif %}>
+                                    {{ u.first_name or u.username }} {{ u.last_name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Дедлайн</label>
+                            <input type="datetime-local" class="form-control" name="deadline" 
+                                   value="{{ task.deadline.strftime('%Y-%m-%dT%H:%M') if task and task.deadline else '' }}">
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">Приоритет</label>
+                            <select class="form-select" name="priority">
+                                <option value="1" {% if task and task.priority == 1 %}selected{% endif %}>Низкий</option>
+                                <option value="2" {% if task and task.priority == 2 %}selected{% endif %}>Средний</option>
+                                <option value="3" {% if task and task.priority == 3 %}selected{% endif %}>Высокий</option>
+                                <option value="4" {% if task and task.priority == 4 %}selected{% endif %}>Критичный</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Плановые часы</label>
+                            <input type="number" step="0.5" class="form-control" name="estimated_hours" 
+                                   value="{{ task.estimated_hours if task else '' }}">
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">Статус</label>
+                            <select class="form-select" name="status">
+                                <option value="new" {% if task and task.status == 'new' %}selected{% endif %}>Новая</option>
+                                <option value="assigned" {% if task and task.status == 'assigned' %}selected{% endif %}>Назначена</option>
+                                <option value="in_progress" {% if task and task.status == 'in_progress' %}selected{% endif %}>В работе</option>
+                                <option value="review" {% if task and task.status == 'review' %}selected{% endif %}>На проверке</option>
+                                <option value="done" {% if task and task.status == 'done' %}selected{% endif %}>Готова</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Наблюдатели</label>
+                        <div class="border rounded p-3">
+                            {% for u in users %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="observers" value="{{ u.id }}" 
+                                       id="obs_{{ u.id }}"
+                                       {% if task_observers and u.id in task_observers %}checked{% endif %}>
+                                <label class="form-check-label" for="obs_{{ u.id }}">
+                                    {{ u.first_name or u.username }} {{ u.last_name }}
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('tasks.list_tasks') }}" class="btn btn-secondary">Отмена</a>
+                        <button type="submit" class="btn btn-primary">Сохранить</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

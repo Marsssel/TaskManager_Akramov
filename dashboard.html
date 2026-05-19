@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Дашборд{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-semibold mb-1">Дашборд</h4>
+        <p class="text-muted small mb-0">Обзор активности и задач</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('tasks.create_task') }}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-2"></i>Новая задача
+        </a>
+        <a href="{{ url_for('projects.create_project') }}" class="btn btn-outline-primary">
+            <i class="bi bi-folder-plus me-2"></i>Новый проект
+        </a>
+    </div>
+</div>
+
+<!-- СТАТИСТИКА -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-value">{{ my_tasks.total or 0 }}</div>
+            <div class="stat-label">Всего задач</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-value">{{ my_tasks.in_progress or 0 }}</div>
+            <div class="stat-label">В работе</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-value">{{ my_tasks.done or 0 }}</div>
+            <div class="stat-label">Выполнено</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-value text-danger">{{ my_tasks.overdue or 0 }}</div>
+            <div class="stat-label">Просрочено</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- ПОСЛЕДНИЕ ЗАДАЧИ -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Последние задачи</span>
+                <a href="{{ url_for('tasks.list_tasks') }}" class="btn btn-sm btn-outline-primary">Все задачи</a>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_tasks %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Код</th>
+                                <th>Задача</th>
+                                <th>Проект</th>
+                                <th>Статус</th>
+                                <th>Дедлайн</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for task in recent_tasks %}
+                            <tr>
+                                <td><span class="text-muted small">{{ task.code or '—' }}</span></td>
+                                <td>
+                                    <a href="{{ url_for('tasks.view_task', id=task.id) }}" class="text-decoration-none fw-medium">
+                                        {{ task.title }}
+                                    </a>
+                                </td>
+                                <td>{{ task.project_name or '—' }}</td>
+                                <td>
+                                    {% if task.status == 'new' %}
+                                        <span class="badge bg-secondary">Новая</span>
+                                    {% elif task.status == 'in_progress' %}
+                                        <span class="badge bg-warning">В работе</span>
+                                    {% elif task.status == 'done' %}
+                                        <span class="badge bg-success">Готова</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ task.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if task.deadline %}
+                                        {% if task.deadline < now %}
+                                            <span class="text-danger">{{ task.deadline.strftime('%d.%m.%Y') }}</span>
+                                        {% else %}
+                                            <span class="text-muted">{{ task.deadline.strftime('%d.%m.%Y') }}</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('tasks.view_task', id=task.id) }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox fs-1 text-muted"></i>
+                    <p class="text-muted mt-2 mb-0">Нет задач</p>
+                    <a href="{{ url_for('tasks.create_task') }}" class="btn btn-primary btn-sm mt-3">Создать первую задачу</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- АКТИВНЫЕ ПРОЕКТЫ -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Активные проекты</span>
+                <a href="{{ url_for('projects.list_projects') }}" class="btn btn-sm btn-outline-primary">Все</a>
+            </div>
+            <div class="card-body p-0">
+                {% if projects %}
+                    {% for project in projects %}
+                    <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
+                        <div>
+                            <div class="fw-medium">{{ project.name }}</div>
+                            <small class="text-muted">Задач: {{ project.tasks_count }}</small>
+                        </div>
+                        <a href="{{ url_for('projects.view_project', id=project.id) }}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <p class="text-muted mb-0 small">Нет проектов</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

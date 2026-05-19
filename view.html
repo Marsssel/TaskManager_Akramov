@@ -1,0 +1,453 @@
+{% extends "base.html" %}
+
+{% block title %}Задача {{ task.code }}{% endblock %}
+
+{% block content %}
+<!-- Передаем ID задачи через data-атрибут -->
+<div id="taskData" data-task-id="{{ task.id }}" style="display: none;"></div>
+
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Главная</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('tasks.list_tasks') }}">Задачи</a></li>
+        <li class="breadcrumb-item active">{{ task.code }}</li>
+    </ol>
+</nav>
+
+<div class="row">
+    <div class="col-md-8">
+        <!-- Основная информация -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ task.title }}</h5>
+                <div>
+                    {% if task.priority >= 4 %}
+                        <span class="badge bg-danger">Критичный</span>
+                    {% elif task.priority == 3 %}
+                        <span class="badge bg-warning">Высокий</span>
+                    {% elif task.priority == 2 %}
+                        <span class="badge bg-info">Средний</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Низкий</span>
+                    {% endif %}
+                    
+                    {% if task.status == 'new' %}
+                        <span class="badge bg-secondary">Новая</span>
+                    {% elif task.status == 'assigned' %}
+                        <span class="badge bg-primary">Назначена</span>
+                    {% elif task.status == 'in_progress' %}
+                        <span class="badge bg-warning">В работе</span>
+                    {% elif task.status == 'review' %}
+                        <span class="badge bg-info">На проверке</span>
+                    {% elif task.status == 'done' %}
+                        <span class="badge bg-success">Готова</span>
+                    {% elif task.status == 'cancelled' %}
+                        <span class="badge bg-secondary">Отменена</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Код: {{ task.code }}</p>
+                <p>{{ task.description or 'Нет описания' }}</p>
+                
+                <hr>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Проект:</strong> {{ task.project_name or '—' }}</p>
+                        <p><strong>Автор:</strong> {{ task.creator_first_name or task.creator_name }} {{ task.creator_last_name or '' }}</p>
+                        <p><strong>Исполнитель:</strong> {{ task.assignee_first_name or task.assignee_name or 'Не назначен' }} {{ task.assignee_last_name or '' }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Дедлайн:</strong> 
+                            <span class="{% if task.deadline and task.deadline < now and task.status not in ['done', 'cancelled'] %}text-danger fw-bold{% endif %}">
+                                {{ task.deadline.strftime('%d.%m.%Y %H:%M') if task.deadline else '—' }}
+                            </span>
+                        </p>
+                        <p><strong>Прогресс:</strong> {{ task.progress or 0 }}%</p>
+                        <p><strong>Создана:</strong> {{ task.created_at.strftime('%d.%m.%Y %H:%M') if task.created_at else '—' }}</p>
+                    </div>
+                </div>
+                
+                {% if task.status not in ['done', 'cancelled'] %}
+                <hr>
+                <div class="d-flex gap-2 flex-wrap">
+                    <form method="POST" action="{{ url_for('tasks.update_status', id=task.id) }}" class="row g-2 flex-grow-1">
+                        <div class="col-auto">
+                            <select name="status" class="form-select">
+                                <option value="new" {% if task.status == 'new' %}selected{% endif %}>Новая</option>
+                                <option value="assigned" {% if task.status == 'assigned' %}selected{% endif %}>Назначена</option>
+                                <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>В работе</option>
+                                <option value="review" {% if task.status == 'review' %}selected{% endif %}>На проверке</option>
+                                <option value="done">Готова</option>
+                                <option value="cancelled">Отменена</option>
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary">Изменить статус</button>
+                        </div>
+                    </form>
+                    
+                    <!-- Кнопка AI-помощника для задачи -->
+                    <button class="btn btn-outline-secondary" onclick="askAITask()" title="Спросить AI о задаче">
+                        <i class="bi bi-robot"></i> Спросить AI
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Чек-лист -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Чек-лист</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('tasks.add_checklist_item', id=task.id) }}" class="mb-3">
+                    <div class="input-group">
+                        <input type="text" class="form-control" name="item_text" placeholder="Новый пункт..." required>
+                        <button type="submit" class="btn btn-outline-primary">Добавить</button>
+                    </div>
+                </form>
+                
+                {% if checklist %}
+                    {% for item in checklist %}
+                    <div class="d-flex align-items-center mb-2">
+                        <form method="POST" action="{{ url_for('tasks.toggle_checklist', item_id=item.id) }}" class="me-2">
+                            <button type="submit" class="btn btn-sm {% if item.is_completed %}btn-success{% else %}btn-outline-secondary{% endif %}">
+                                {% if item.is_completed %}
+                                    <i class="bi bi-check-lg"></i>
+                                {% else %}
+                                    <i class="bi bi-square"></i>
+                                {% endif %}
+                            </button>
+                        </form>
+                        <span class="{% if item.is_completed %}text-decoration-line-through text-muted{% endif %}">
+                            {{ item.item_text }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted mb-0">Нет пунктов в чек-листе</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Вложения -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-paperclip me-2"></i>Вложения</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="/tasks/{{ task.id }}/upload" enctype="multipart/form-data" class="mb-3">
+                    <div class="input-group">
+                        <input type="file" class="form-control" name="file" id="fileInput">
+                        <button type="submit" class="btn btn-primary">Загрузить файл</button>
+                    </div>
+                </form>
+                
+                <div id="pasteZone" 
+                     style="border: 2px dashed #cbd5e1; border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; background: #f8fafc; transition: all 0.2s;">
+                    <i class="bi bi-image fs-1 text-muted"></i>
+                    <p class="mb-0 mt-2 text-muted small">
+                        <strong>📋 Ctrl+V</strong> чтобы вставить скриншот<br>
+                        или <strong>🖱️ перетащите файл</strong> сюда
+                    </p>
+                </div>
+                
+                <div class="mt-3">
+                    <h6 class="fw-semibold mb-2">Загруженные файлы</h6>
+                    <div id="attachmentsList">
+                        {% if task.attachments and task.attachments|length > 0 %}
+                            <div class="list-group">
+                                {% for att in task.attachments %}
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <i class="bi bi-file-earmark me-2"></i>
+                                        <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank">{{ att.filename }}</a>
+                                    </div>
+                                    <div class="d-flex align-items-center">
+                                        <small class="text-muted me-3">{{ att.uploaded_at.strftime('%d.%m.%Y') if att.uploaded_at else '' }}</small>
+                                        <button type="button" class="btn btn-sm btn-outline-danger delete-attachment" data-id="{{ att.id }}">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-muted small">Нет загруженных файлов</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Комментарии -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Комментарии</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('tasks.add_comment', id=task.id) }}" class="mb-4">
+                    <div class="mb-3">
+                        <textarea class="form-control" name="content" rows="3" placeholder="Напишите комментарий..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Отправить</button>
+                </form>
+                
+                {% if comments %}
+                    {% for comment in comments %}
+                    <div class="d-flex mb-3 pb-3 border-bottom">
+                        <div class="me-3">
+                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" 
+                                 style="width: 40px; height: 40px;">
+                                {{ (comment.first_name or comment.username)[0]|upper }}
+                            </div>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center mb-1">
+                                <strong>{{ comment.first_name or comment.username }} {{ comment.last_name or '' }}</strong>
+                                <small class="text-muted ms-3">{{ comment.created_at.strftime('%d.%m.%Y %H:%M') if comment.created_at else '' }}</small>
+                            </div>
+                            <p class="mb-0">{{ comment.content }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted mb-0">Нет комментариев</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- История изменений -->
+        <div class="card">
+            <div class="card-header bg-white">
+                <h6 class="mb-0 fw-bold">📜 История изменений</h6>
+            </div>
+            <div class="card-body p-0">
+                {% if history %}
+                    <div class="list-group list-group-flush">
+                        {% for event in history %}
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <span class="fw-bold">{{ event.username }}</span>
+                                    <span class="text-muted">изменил(а)</span>
+                                    <span class="fw-bold">{{ event.field_name }}</span>
+                                </div>
+                                <small class="text-muted">{{ event.changed_at.strftime('%d.%m.%Y %H:%M') if event.changed_at else '' }}</small>
+                            </div>
+                            <div class="mt-1 small">
+                                {% if event.old_value and event.new_value %}
+                                    <span class="text-secondary">{{ event.old_value }}</span>
+                                    <i class="bi bi-arrow-right mx-1"></i>
+                                    <span class="text-success">{{ event.new_value }}</span>
+                                {% elif event.new_value %}
+                                    <span class="text-success">{{ event.new_value }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center p-4 text-muted">
+                        <i class="bi bi-clock-history fs-4"></i>
+                        <p class="mb-0 mt-2">Нет истории изменений</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Превью перед отправкой файлов -->
+<div id="previewArea" class="position-fixed bottom-0 end-0 m-3" style="display: none; z-index: 9999;">
+    <div class="alert alert-info shadow-lg">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <i class="bi bi-image me-2"></i>
+                <span id="previewFilename"></span>
+            </div>
+            <div>
+                <button type="button" class="btn btn-sm btn-success me-2" id="confirmUploadBtn">Отправить</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="cancelUploadBtn">Отмена</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Получение ID задачи из data-атрибута
+    var taskId = document.getElementById('taskData').getAttribute('data-task-id');
+    var pasteZone = document.getElementById('pasteZone');
+    var fileInput = document.getElementById('fileInput');
+    var previewArea = document.getElementById('previewArea');
+    var previewFilename = document.getElementById('previewFilename');
+    var pendingFile = null;
+    
+    function showPreview(file) {
+        pendingFile = file;
+        previewFilename.textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+        previewArea.style.display = 'block';
+    }
+    
+    function hidePreview() {
+        previewArea.style.display = 'none';
+        pendingFile = null;
+    }
+    
+    function uploadFile(file) {
+        var formData = new FormData();
+        formData.append('file', file);
+        
+        fetch('/tasks/' + taskId + '/upload', {
+            method: 'POST',
+            body: formData
+        })
+        .then(function(response) {
+            if (response.redirected) {
+                window.location.href = response.url;
+            }
+        })
+        .catch(function(error) {
+            console.error('Ошибка загрузки:', error);
+            alert('Ошибка при загрузке файла');
+        });
+    }
+    
+    function deleteAttachment(attachmentId) {
+        if (confirm('Удалить этот файл?')) {
+            fetch('/attachments/' + attachmentId + '/delete', {
+                method: 'POST'
+            })
+            .then(function(response) {
+                if (response.redirected) {
+                    window.location.href = response.url;
+                }
+            })
+            .catch(function(error) {
+                console.error('Ошибка удаления:', error);
+                alert('Ошибка при удалении файла');
+            });
+        }
+    }
+    
+    // AI-помощник для задачи
+    function askAITask() {
+        var question = prompt('Что вы хотите узнать об этой задаче?\n\nПримеры:\n- Как лучше выполнить эту задачу?\n- На какие этапы разбить?\n- Какие риски могут быть?', 'Как лучше выполнить эту задачу?');
+        if (question && question.trim()) {
+            // Показываем индикатор загрузки
+            var loadingMsg = document.createElement('div');
+            loadingMsg.className = 'alert alert-info';
+            loadingMsg.innerHTML = '<i class="bi bi-robot"></i> AI думает...';
+            document.querySelector('.card-body').prepend(loadingMsg);
+            
+            fetch('/api/ai/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    question: question,
+                    context: 'Пользователь спрашивает о задаче: ' + document.querySelector('.card-header h5').innerText
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                loadingMsg.remove();
+                if (data.answer) {
+                    alert('🤖 AI-ассистент:\n\n' + data.answer);
+                } else if (data.error) {
+                    alert('❌ Ошибка: ' + data.error);
+                }
+            })
+            .catch(function(error) {
+                loadingMsg.remove();
+                alert('❌ Ошибка соединения. Попробуйте позже.');
+            });
+        }
+    }
+    
+    // Обработка выбора файла через кнопку
+    if (fileInput) {
+        fileInput.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                showPreview(e.target.files[0]);
+            }
+        });
+    }
+    
+    // Подтверждение отправки
+    var confirmBtn = document.getElementById('confirmUploadBtn');
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', function() {
+            if (pendingFile) {
+                uploadFile(pendingFile);
+                hidePreview();
+                if (fileInput) fileInput.value = '';
+            }
+        });
+    }
+    
+    // Отмена отправки
+    var cancelBtn = document.getElementById('cancelUploadBtn');
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', function() {
+            hidePreview();
+            if (fileInput) fileInput.value = '';
+        });
+    }
+    
+    // Drag & Drop
+    if (pasteZone) {
+        pasteZone.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.style.borderColor = '#3b82f6';
+            this.style.background = '#eff6ff';
+        });
+        
+        pasteZone.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            this.style.borderColor = '#cbd5e1';
+            this.style.background = '#f8fafc';
+        });
+        
+        pasteZone.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.style.borderColor = '#cbd5e1';
+            this.style.background = '#f8fafc';
+            
+            var files = e.dataTransfer.files;
+            if (files.length > 0) {
+                showPreview(files[0]);
+            }
+        });
+        
+        pasteZone.addEventListener('click', function() {
+            if (fileInput) fileInput.click();
+        });
+    }
+    
+    // Ctrl+V вставка
+    document.addEventListener('paste', function(e) {
+        var items = e.clipboardData.items;
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image') !== -1) {
+                var file = items[i].getAsFile();
+                var filename = 'screenshot_' + new Date().getTime() + '.png';
+                var renamedFile = new File([file], filename, { type: file.type });
+                showPreview(renamedFile);
+                break;
+            }
+        }
+    });
+    
+    // Удаление вложений
+    document.querySelectorAll('.delete-attachment').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            deleteAttachment(this.getAttribute('data-id'));
+        });
+    });
+</script>
+{% endblock %}
